@@ -8,18 +8,19 @@ import com.masai.models.UserSession;
 
 public interface LoginLogoutService {
 	
-	public UserSession loginCustomer(CustomerDTO customer);
+	public String loginCustomer(CustomerDTO customer);
+
+
+   public  void logoutCustomer(String token);
+
+    public void checkTokenStatus(String token);
 	
-	public SessionDTO logoutCustomer(SessionDTO session);
-	
-	public void checkTokenStatus(String token);
-	
-	public void deleteExpiredTokens();
+//	public void deleteExpiredTokens();
 	
 	
-	public UserSession loginSeller(SellerDTO seller);
+	public String loginSeller(SellerDTO seller);
 	
-	public SessionDTO logoutSeller(SessionDTO session);
+	public void logoutSeller(String token);
 	
 	
 }

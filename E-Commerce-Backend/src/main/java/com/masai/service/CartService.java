@@ -19,5 +19,6 @@ public interface CartService {
 //	public Cart changeQuantity(Product product,Customer customer,Integer quantity);
 	
 	public Cart clearCart(String token);
-	
+
+    public double calculateCartWithCoupon(double total, String couponCode);
 }

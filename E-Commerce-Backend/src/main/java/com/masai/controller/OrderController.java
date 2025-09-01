@@ -6,6 +6,9 @@ import java.util.List;
 
 import javax.validation.Valid;
 
+import com.masai.exception.CustomerNotFoundException;
+import com.masai.exception.LoginException;
+import com.masai.exception.OrderException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,32 +35,43 @@ public class OrderController {
 	
 	@Autowired
 	private OrderService oService;
-	
-	@PostMapping("/order/place")
+
+    @PostMapping("/order/place")
+    public String placeOrder(@RequestParam double total, @RequestParam String couponCode) {
+        double finalAmount = oService.placeOrder(total, couponCode);
+        return "Order placed successfully. Final Amount: " + finalAmount;
+    }
+
+
+	@PostMapping("/order/add")
 	public ResponseEntity<Order> addTheNewOrder(@Valid @RequestBody OrderDTO odto,@RequestHeader("token") String token){
 		
 		Order savedorder = oService.saveOrder(odto,token);
 		return new ResponseEntity<Order>(savedorder,HttpStatus.CREATED);
 		
 	}
-	
-	@GetMapping("/orders")
-	public List<Order> getAllOrders(){
-		
-		
-		List<Order> listOfAllOrders = oService.getAllOrders();
-		return listOfAllOrders;
-		
-	}
-	
-	@GetMapping("/orders/{orderId}")
-	public Order getOrdersByOrderId(@PathVariable("orderId") Integer orderId) {
-		
-		return oService.getOrderByOrderId(orderId);
-		
-	}
-	
-	@DeleteMapping("/orders/{orderId}")
+
+    @GetMapping("/orders")
+    public ResponseEntity<List<Order>> getAllOrders(
+            @RequestHeader("Authorization") String token)
+            throws OrderException, LoginException, CustomerNotFoundException {
+
+        List<Order> listOfAllOrders = oService.getAllOrders(token);
+        return new ResponseEntity<>(listOfAllOrders, HttpStatus.OK);
+    }
+
+
+    @GetMapping("/orders/{orderId}")
+    public ResponseEntity<Order> getOrdersByOrderId(
+            @PathVariable("orderId") Integer orderId,
+            @RequestHeader("Authorization") String token) throws OrderException {
+
+        Order order = oService.getOrderByOrderId(orderId, token);
+        return new ResponseEntity<>(order, HttpStatus.OK);
+    }
+
+
+    @DeleteMapping("/orders/{orderId}")
 	public Order cancelTheOrderByOrderId(@PathVariable("orderId") Integer orderId,@RequestHeader("token") String token){
 		
 		return oService.cancelOrderByOrderId(orderId,token);
@@ -71,18 +85,29 @@ public class OrderController {
 		return new ResponseEntity<Order>(updatedOrder,HttpStatus.ACCEPTED);
 		
 	}
-	
-	@GetMapping("/orders/by/date")
-	public List<Order> getOrdersByDate(@RequestParam("date") String date){
-		
-		DateTimeFormatter dtf=DateTimeFormatter.ofPattern("dd-MM-yyyy");
-		LocalDate ld=LocalDate.parse(date,dtf);
-		return oService.getAllOrdersByDate(ld);
-	}
-	
-	@GetMapping("/customer/{orderId}")
-	public Customer getCustomerDetailsByOrderId(@PathVariable("orderId") Integer orderId) {
-		return oService.getCustomerByOrderid(orderId);
-	}
+    @GetMapping("/orders/by/date")
+    public ResponseEntity<List<Order>> getOrdersByDate(
+            @RequestParam("date") String date,
+            @RequestHeader("Authorization") String token)
+            throws OrderException, LoginException, CustomerNotFoundException {
+
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+        LocalDate ld = LocalDate.parse(date, dtf);
+
+        List<Order> listOfOrders = oService.getAllOrdersByDate(ld, token);
+        return new ResponseEntity<>(listOfOrders, HttpStatus.OK);
+    }
+
+
+    @GetMapping("/customer/{orderId}")
+    public ResponseEntity<Customer> getCustomerDetailsByOrderId(
+            @PathVariable("orderId") Integer orderId,
+            @RequestHeader("Authorization") String token)
+            throws OrderException, LoginException, CustomerNotFoundException {
+
+        Customer customer = oService.getCustomerByOrderid(orderId, token);
+        return new ResponseEntity<>(customer, HttpStatus.OK);
+    }
+
 
 }

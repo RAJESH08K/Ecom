@@ -2,15 +2,11 @@ package com.masai.controller;
 
 import java.util.List;
 
+import com.masai.service.CouponService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import com.masai.models.Cart;
 import com.masai.models.CartDTO;
@@ -27,6 +23,9 @@ public class CartController {
 	
 	@Autowired
 	private CartDao cartDao;
+
+    @Autowired
+    private CouponService couponService;
 	
 	@Autowired
 	private CustomerDao customerDao;
@@ -44,8 +43,14 @@ public class CartController {
 	public ResponseEntity<Cart> getCartProductHandler(@RequestHeader("token")String token){
 		return new ResponseEntity<>(cartService.getCartProduct(token), HttpStatus.ACCEPTED);
 	}
-	
-	
+
+    @GetMapping("/cart/apply-coupon")
+    public String applyCouponToCart(@RequestParam double total, @RequestParam String couponCode) {
+        double discounted = cartService.calculateCartWithCoupon(total, couponCode);
+        return "Cart Total: " + total + ", After " + couponCode + " : " + discounted;
+    }
+
+
 	@DeleteMapping(value = "/cart")
 	public ResponseEntity<Cart> removeProductFromCartHander(@RequestBody CartDTO cartdto ,@RequestHeader("token")String token){
 		
@@ -58,6 +63,6 @@ public class CartController {
 	public ResponseEntity<Cart> clearCartHandler(@RequestHeader("token") String token){
 		return new ResponseEntity<>(cartService.clearCart(token), HttpStatus.ACCEPTED);
 	}
-	
+
 	
 }

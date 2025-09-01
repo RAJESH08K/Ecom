@@ -13,8 +13,7 @@ import com.masai.models.Customer;
 import com.masai.models.CustomerDTO;
 import com.masai.models.Seller;
 import com.masai.models.SellerDTO;
-import com.masai.models.SessionDTO;
-import com.masai.models.UserSession;
+
 import com.masai.service.CustomerService;
 import com.masai.service.LoginLogoutService;
 import com.masai.service.SellerService;
@@ -40,19 +39,32 @@ public class LoginController {
 	}
 	
 	// Handler to login a user
-	
-	@PostMapping(value = "/login/customer", consumes = "application/json")
-	public ResponseEntity<UserSession> loginCustomerHandler(@Valid @RequestBody CustomerDTO customerdto){
-		return new ResponseEntity<>(loginService.loginCustomer(customerdto), HttpStatus.ACCEPTED);
-	}
+
+
+
+    @PostMapping(value = "/login/customer", consumes = "application/json")
+    public ResponseEntity<String> loginCustomerHandler(@Valid @RequestBody CustomerDTO customerdto){
+        // Old: return new ResponseEntity<>(loginService.loginCustomer(customerdto), HttpStatus.ACCEPTED);
+        String jwt = loginService.loginCustomer(customerdto); // return JWT instead of session
+        return new ResponseEntity<>(jwt, HttpStatus.OK);
+    }
 	
 	
 	// Handler to logout a user
-	
-	@PostMapping(value = "/logout/customer", consumes = "application/json")
-	public ResponseEntity<SessionDTO> logoutCustomerHandler(@RequestBody SessionDTO sessionToken){
-		return new ResponseEntity<>(loginService.logoutCustomer(sessionToken), HttpStatus.ACCEPTED);
-	}
+
+    @PostMapping(value = "/logout/customer", consumes = "application/json")
+    public ResponseEntity<String> logoutCustomerHandler(@RequestBody String bearerToken){
+        // return new ResponseEntity<>(loginService.logoutCustomer(sessionToken), HttpStatus.ACCEPTED);
+
+        try {
+            String token = bearerToken.replace("Bearer ", "");
+            loginService.logoutCustomer(token);
+            return ResponseEntity.ok("Logged out successfully");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+
+    }
 	
 	
 	
@@ -66,18 +78,31 @@ public class LoginController {
 	
 	
 	// Handler to login a user
-	
+
+
+
 	@PostMapping(value = "/login/seller", consumes = "application/json")
-	public ResponseEntity<UserSession> loginSellerHandler(@Valid @RequestBody SellerDTO seller){
-		return new ResponseEntity<>(loginService.loginSeller(seller), HttpStatus.ACCEPTED);
+	public ResponseEntity<String> loginSellerHandler(@Valid @RequestBody SellerDTO seller){
+		// old return new ResponseEntity<>(loginService.loginSeller(seller), HttpStatus.ACCEPTED);
+        String jwt = loginService.loginSeller(seller); // return JWT instead of session
+        return new ResponseEntity<>(jwt, HttpStatus.OK);
 	}
-		
+
+
 		
 	// Handler to logout a user
 		
 	@PostMapping(value = "/logout/seller", consumes = "application/json")
-	public ResponseEntity<SessionDTO> logoutSellerHandler(@RequestBody SessionDTO sessionToken){
-		return new ResponseEntity<>(loginService.logoutSeller(sessionToken), HttpStatus.ACCEPTED);
-	}
-	
+	public ResponseEntity<String> logoutSellerHandler(@RequestBody String bearerToken) {
+        // return new ResponseEntity<>(loginService.logoutSeller(sessionToken), HttpStatus.ACCEPTED);
+        try {
+            String token = bearerToken.replace("Bearer ", "");
+            loginService.logoutCustomer(token);
+            return ResponseEntity.ok("Logged out successfully");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+
+        }
+    }
+
 }

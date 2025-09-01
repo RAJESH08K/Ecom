@@ -3,6 +3,7 @@ package com.masai.service;
 import java.util.List;
 import java.util.Optional;
 
+import com.masai.exception.SellerException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -29,36 +30,33 @@ public class ProductServiceImpl implements ProductService {
 	@Autowired
 	private SellerDao sDao;
 
-	@Override
-	public Product addProductToCatalog(String token, Product product) {
+    @Autowired
+    private JwtServices jwtServices;
 
-		Product prod = null;
-		Seller seller1 = sService.getCurrentlyLoggedInSeller(token);
-		product.setSeller(seller1);
+    @Override
+    public Product addProductToCatalog(String token, Product product) {
 
-		Seller Existingseller = sService.getSellerByMobile(product.getSeller().getMobile(), token);
-		Optional<Seller> opt = sDao.findById(Existingseller.getSellerId());
+        // Extract seller mobile/username from JWT token
+        String sellerMobile = jwtServices.extractUsername(token);
 
-		if (opt.isPresent()) {
-			Seller seller = opt.get();
+        // Fetch seller using mobile from DB
+        Seller seller = sDao.findByMobile(sellerMobile)
+                .orElseThrow(() -> new SellerException("Seller not found with mobile: " + sellerMobile));
 
-			product.setSeller(seller);
+        // Assign seller to product
+        product.setSeller(seller);
 
-			prod = prodDao.save(product);
-			;
+        // Save product in DB
+        Product savedProduct = prodDao.save(product);
 
-			seller.getProduct().add(product);
-			sDao.save(seller);
+        //  Update seller’s product list
+        seller.getProduct().add(savedProduct);
+        sDao.save(seller);
 
-		} else {
-			prod = prodDao.save(product);
-			;
-		}
+        return savedProduct;
+    }
 
-		return prod;
-	}
-
-	@Override
+    @Override
 	public Product getProductFromCatalogById(Integer id) throws ProductNotFoundException {
 
 		Optional<Product> opt = prodDao.findById(id);

@@ -1,6 +1,7 @@
 package com.masai.service;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,8 +21,13 @@ import com.masai.repository.CustomerDao;
 import com.masai.repository.ProductDao;
 import com.masai.repository.SessionDao;
 
+
+
 @Service
 public class CartServiceImpl implements CartService {
+
+    @Autowired
+    private CouponService couponService;
 
 	@Autowired
 	private CartDao cartDao;
@@ -42,195 +48,209 @@ public class CartServiceImpl implements CartService {
 	
 	@Autowired
 	private ProductDao productDao;
+    @Autowired
+    private JwtServices jwtServices;
+
+    public double calculateCartWithCoupon(double totalAmount, String couponCode) {
+        try {
+            Coupon coupon = Coupon.valueOf(couponCode.toUpperCase());
+            return couponService.applyCoupon(totalAmount, coupon);
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("Invalid coupon code!");
+        }
+    }
 
 	@Override
 	public Cart addProductToCart(CartDTO cartDto, String token) {
 
-		
-		if(token.contains("customer") == false) {
-			throw new LoginException("Invalid session token for customer");
-		}
-		
-		loginService.checkTokenStatus(token);
-		
-		UserSession user = sessionDao.findByToken(token).get();
-		
-		Optional<Customer> opt = customerDao.findById(user.getUserId());
-		
-		if(opt.isEmpty())
-			throw new CustomerNotFoundException("Customer does not exist");
-		
-		Customer existingCustomer = opt.get();
-		
-		Cart customerCart = existingCustomer.getCustomerCart();
-		
-		List<CartItem> cartItems = customerCart.getCartItems();
-		
-		CartItem item = cartItemService.createItemforCart(cartDto);
-		
-		
-		if(cartItems.size() == 0) {
-			cartItems.add(item);
-			customerCart.setCartTotal(item.getCartProduct().getPrice());
-		}
-		else {
-			boolean flag = false;
-			for(CartItem c: cartItems) {
-				if(c.getCartProduct().getProductId() == cartDto.getProductId()) {
-					c.setCartItemQuantity(c.getCartItemQuantity() + 1);
-					customerCart.setCartTotal(customerCart.getCartTotal() + c.getCartProduct().getPrice());
-					flag = true;
-				}
-			}
-			if(!flag) {
-				cartItems.add(item);
-				customerCart.setCartTotal(customerCart.getCartTotal() + item.getCartProduct().getPrice());
-			}
-		}
-		
-		return cartDao.save(existingCustomer.getCustomerCart());
-		
+                // 🔹 Step 1: Extract username (email/mobile) from JWT
+                String username = jwtServices.extractUsername(token);
 
-}
-	
-	
+                // 🔹 Step 2: Fetch Customer by username
+                Optional<Customer> opt = customerDao.findByEmailId(username);
+                // OR findByMobile(username) depending on what you store in JWT
 
-	@Override
-	public Cart getCartProduct(String token) {
-		
-		System.out.println("Inside get cart");
-		
-		if(token.contains("customer") == false) {
-			throw new LoginException("Invalid session token for customer");
-		}
-		
-		loginService.checkTokenStatus(token);
-		
-		UserSession user = sessionDao.findByToken(token).get();
-		
-		Optional<Customer> opt = customerDao.findById(user.getUserId());
-		
-		
-		if(opt.isEmpty())
-			throw new CustomerNotFoundException("Customer does not exist");
-		
-		Customer existingCustomer = opt.get();
-		
-//		System.out.println(existingCustomer);
-//		
-//		System.out.println(existingCustomer.getCustomerCart());
-//		
-//		System.out.println("Here reached");
-//		
-		Integer cartId = existingCustomer.getCustomerCart().getCartId();
-		
-		
-		Optional<Cart> optCart= cartDao.findById(cartId);
-		
-		if(optCart.isEmpty()) {
-			throw new CartItemNotFound("cart Not found by Id");
-		}
-//		return optCart.get().getProducts();
-		
-		return optCart.get();
-//		return cart.getProducts();
-	}
+                if (opt.isEmpty())
+                    throw new CustomerNotFoundException("Customer does not exist");
 
-	
-	
-	@Override
-	public Cart removeProductFromCart(CartDTO cartDto, String token) {
-		if(token.contains("customer") == false) {
-			throw new LoginException("Invalid session token for customer");
-		}
-		
-		loginService.checkTokenStatus(token);
-		
-		UserSession user = sessionDao.findByToken(token).get();
-		
-		Optional<Customer> opt = customerDao.findById(user.getUserId());
-		
-		if(opt.isEmpty())
-			throw new CustomerNotFoundException("Customer does not exist");
-		
-		Customer existingCustomer = opt.get();
-		
-		Cart customerCart = existingCustomer.getCustomerCart();
-		
-		List<CartItem> cartItems = customerCart.getCartItems();
-		
-		if(cartItems.size() == 0) {
-			throw new CartItemNotFound("Cart is empty");
-		}
-		
-		
-		boolean flag = false;
-		
-		for(CartItem c: cartItems) {
-			System.out.println("Item" + c.getCartProduct());
-			if(c.getCartProduct().getProductId() == cartDto.getProductId()) {
-				c.setCartItemQuantity(c.getCartItemQuantity() - 1);
-				
-				customerCart.setCartTotal(customerCart.getCartTotal() - c.getCartProduct().getPrice());
-				if(c.getCartItemQuantity() == 0) {
-					
-					cartItems.remove(c);
+                Customer existingCustomer = opt.get();
 
-					
-					return cartDao.save(customerCart);
-				}
-				flag = true;
-			}
-		}
-		
-		if(!flag) {
-			throw new CartItemNotFound("Product not added to cart");
-		}
-		
-		if(cartItems.size() == 0) {
-			cartDao.save(customerCart);
-			throw new CartItemNotFound("Cart is empty now");
-		}
-		
-		return cartDao.save(customerCart);
-	}
-	
-	
-	
-	
-	// Method to clear entire cart
-	
-	@Override
-	public Cart clearCart(String token) {
-		
-		if(token.contains("customer") == false) {
-			throw new LoginException("Invalid session token for customer");
-		}
-		
-		loginService.checkTokenStatus(token);
-		
-		UserSession user = sessionDao.findByToken(token).get();
-		
-		Optional<Customer> opt = customerDao.findById(user.getUserId());
-		
-		if(opt.isEmpty())
-			throw new CustomerNotFoundException("Customer does not exist");
-		
-		Customer existingCustomer = opt.get();
-		
-		Cart customerCart = existingCustomer.getCustomerCart();
-		
-		if(customerCart.getCartItems().size() == 0) {
-			throw new CartItemNotFound("Cart already empty");
-		}
-		
-		List<CartItem> emptyCart = new ArrayList<>();
-		
-		customerCart.setCartItems(emptyCart);
-		
-		customerCart.setCartTotal(0.0);
-		
-		return cartDao.save(customerCart);
-	}
-	
+                Cart customerCart = existingCustomer.getCustomerCart();
+                if (customerCart == null) {
+                    customerCart = new Cart();
+                    customerCart.setCustomer(existingCustomer);
+                }
+
+                List<CartItem> cartItems = customerCart.getCartItems();
+                if (cartItems == null) {
+                    cartItems = new ArrayList<>();
+                    customerCart.setCartItems(cartItems);
+                }
+
+                // 🔹 Step 3: Create a cart item
+                CartItem item = cartItemService.createItemforCart(cartDto);
+
+                if (cartItems.isEmpty()) {
+                    cartItems.add(item);
+                    customerCart.setCartTotal(item.getCartProduct().getPrice());
+                } else {
+                    boolean flag = false;
+                    for (CartItem c : cartItems) {
+                        if (c.getCartProduct().getProductId().equals(cartDto.getProductId())) {
+                            c.setCartItemQuantity(c.getCartItemQuantity() + 1);
+                            customerCart.setCartTotal(customerCart.getCartTotal() + c.getCartProduct().getPrice());
+                            flag = true;
+                            break;
+                        }
+                    }
+                    if (!flag) {
+                        cartItems.add(item);
+                        customerCart.setCartTotal(customerCart.getCartTotal() + item.getCartProduct().getPrice());
+                    }
+                }
+
+                // 🔹 Step 4: Save and return
+                return cartDao.save(customerCart);
+            }
+
+
+
+
+
+
+    @Override
+    public Cart getCartProduct(String token) {
+        System.out.println("Inside get cart");
+
+        // 🔹 Step 1: Strip Bearer prefix if present
+        if (token.startsWith("Bearer ")) {
+            token = token.substring(7);
+        }
+
+        // 🔹 Step 2: Extract username from JWT
+
+        String username = jwtServices.extractUsername(token);
+
+        // 🔹 Step 3: Fetch Customer by username
+        Optional<Customer> opt = customerDao.findByEmailId(username); // or findByMobile(username) if JWT stores mobile
+
+        if (opt.isEmpty()) {
+            throw new CustomerNotFoundException("Customer does not exist");
+        }
+
+        Customer existingCustomer = opt.get();
+
+        // 🔹 Step 4: Fetch Customer's Cart
+        Cart customerCart = existingCustomer.getCustomerCart();
+        if (customerCart == null || customerCart.getCartId() == null) {
+            throw new CartItemNotFound("Cart not found for customer");
+        }
+
+        Optional<Cart> optCart = cartDao.findById(customerCart.getCartId());
+        if (optCart.isEmpty()) {
+            throw new CartItemNotFound("Cart not found by ID");
+        }
+
+        return optCart.get();
+    }
+
+
+
+
+    @Override
+    public Cart removeProductFromCart(CartDTO cartDto, String token) {
+        // 🔹 Step 1: Strip Bearer prefix if present
+        if (token.startsWith("Bearer ")) {
+            token = token.substring(7);
+        }
+
+        // 🔹 Step 2: Extract username from JWT
+        String username = jwtServices.extractUsername(token);
+
+        // 🔹 Step 3: Fetch Customer by username
+        Optional<Customer> opt = customerDao.findByEmailId(username); // or findByMobile(username) depending on your JWT
+
+        if (opt.isEmpty()) {
+            throw new CustomerNotFoundException("Customer does not exist");
+        }
+
+        Customer existingCustomer = opt.get();
+
+        // 🔹 Step 4: Get Customer's Cart
+        Cart customerCart = existingCustomer.getCustomerCart();
+        if (customerCart == null || customerCart.getCartItems() == null || customerCart.getCartItems().isEmpty()) {
+            throw new CartItemNotFound("Cart is empty");
+        }
+
+        List<CartItem> cartItems = customerCart.getCartItems();
+        boolean flag = false;
+
+        // 🔹 Step 5: Remove or decrement product
+        Iterator<CartItem> iterator = cartItems.iterator();
+        while (iterator.hasNext()) {
+            CartItem c = iterator.next();
+            if (c.getCartProduct().getProductId().equals(cartDto.getProductId())) {
+                c.setCartItemQuantity(c.getCartItemQuantity() - 1);
+                customerCart.setCartTotal(customerCart.getCartTotal() - c.getCartProduct().getPrice());
+
+                if (c.getCartItemQuantity() <= 0) {
+                    iterator.remove(); // safe removal while iterating
+                }
+
+                flag = true;
+                break;
+            }
+        }
+
+        if (!flag) {
+            throw new CartItemNotFound("Product not added to cart");
+        }
+
+        // 🔹 Step 6: Save updated cart
+        Cart updatedCart = cartDao.save(customerCart);
+
+        if (updatedCart.getCartItems().isEmpty()) {
+            throw new CartItemNotFound("Cart is empty now");
+        }
+
+        return updatedCart;
+    }
+
+
+
+    // Method to clear entire cart
+
+    @Override
+    public Cart clearCart(String token) {
+        // 🔹 Step 1: Strip Bearer prefix if present
+        if (token.startsWith("Bearer ")) {
+            token = token.substring(7);
+        }
+
+        // 🔹 Step 2: Extract username from JWT
+        String username = jwtServices.extractUsername(token);
+
+        // 🔹 Step 3: Fetch Customer by username
+        Optional<Customer> opt = customerDao.findByEmailId(username); // or findByMobile(username) if JWT stores mobile
+
+        if (opt.isEmpty()) {
+            throw new CustomerNotFoundException("Customer does not exist");
+        }
+
+        Customer existingCustomer = opt.get();
+
+        // 🔹 Step 4: Get Customer's Cart
+        Cart customerCart = existingCustomer.getCustomerCart();
+        if (customerCart == null || customerCart.getCartItems() == null || customerCart.getCartItems().isEmpty()) {
+            throw new CartItemNotFound("Cart already empty");
+        }
+
+        // 🔹 Step 5: Clear Cart
+        customerCart.getCartItems().clear();
+        customerCart.setCartTotal(0.0);
+
+        // 🔹 Step 6: Save updated cart
+        return cartDao.save(customerCart);
+    }
+
 }
